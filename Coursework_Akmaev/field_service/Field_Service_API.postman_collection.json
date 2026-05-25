@@ -1,0 +1,614 @@
+{
+  "info": {
+    "name": "Field Service API - demo",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8001"
+    },
+    {
+      "key": "admin_token",
+      "value": ""
+    },
+    {
+      "key": "worker1_token",
+      "value": ""
+    },
+    {
+      "key": "client1_token",
+      "value": ""
+    },
+    {
+      "key": "service_id",
+      "value": "1"
+    },
+    {
+      "key": "request_id",
+      "value": "1"
+    },
+    {
+      "key": "worker1_id",
+      "value": "3"
+    },
+    {
+      "key": "client1_id",
+      "value": "5"
+    },
+    {
+      "key": "admin_refresh",
+      "value": ""
+    },
+    {
+      "key": "cancel_request_id",
+      "value": ""
+    },
+    {
+      "key": "delete_request_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Demo context - get tokens and IDs",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/demo/context/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "pm.collectionVariables.set('admin_token', data.auth.admin.access);",
+              "pm.collectionVariables.set('worker1_token', data.auth.worker1.access);",
+              "pm.collectionVariables.set('client1_token', data.auth.client1.access);",
+              "pm.collectionVariables.set('worker1_id', data.ids.workers.worker1);",
+              "pm.collectionVariables.set('client1_id', data.ids.clients.client1);",
+              "if (data.services.length) pm.collectionVariables.set('service_id', data.services[0].id);",
+              "const usable = data.requests.find(r => r.status === 'new' || r.status === 'assigned' || r.status === 'in_progress');",
+              "if (usable) pm.collectionVariables.set('request_id', usable.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth - register client",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"postman_client_{{$timestamp}}\",\n  \"email\": \"postman_client_{{$timestamp}}@example.com\",\n  \"password\": \"client12345\",\n  \"first_name\": \"Postman\",\n  \"last_name\": \"Client\"\n}"
+        },
+        "url": "{{base_url}}/api/auth/register/"
+      }
+    },
+    {
+      "name": "Auth - token as admin",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin12345\"\n}"
+        },
+        "url": "{{base_url}}/api/auth/token/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "pm.collectionVariables.set('admin_token', data.access);",
+              "pm.collectionVariables.set('admin_refresh', data.refresh);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth - refresh admin token",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refresh\": \"{{admin_refresh}}\"\n}"
+        },
+        "url": "{{base_url}}/api/auth/token/refresh/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "pm.collectionVariables.set('admin_token', data.access);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth - me as admin",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/auth/me/"
+      }
+    },
+    {
+      "name": "Services - list",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/services/"
+      }
+    },
+    {
+      "name": "Services - create temporary",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Postman temporary service {{$timestamp}}\",\n  \"description\": \"Temporary service for DELETE test\",\n  \"base_price\": \"1000.00\",\n  \"estimated_duration_minutes\": 30,\n  \"is_active\": true\n}"
+        },
+        "url": "{{base_url}}/api/services/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "pm.collectionVariables.set('service_id', data.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Services - retrieve",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/services/{{service_id}}/"
+      }
+    },
+    {
+      "name": "Services - patch",
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"base_price\": \"1800.00\",\n  \"is_active\": true\n}"
+        },
+        "url": "{{base_url}}/api/services/{{service_id}}/"
+      }
+    },
+    {
+      "name": "Services - delete temporary",
+      "request": {
+        "method": "DELETE",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/services/{{service_id}}/"
+      }
+    },
+    {
+      "name": "Requests - create",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"client\": {{client1_id}},\n  \"service\": 1,\n  \"title\": \"Postman request {{$timestamp}}\",\n  \"description\": \"Full workflow test from Postman collection\",\n  \"address\": \"Москва, ул. Тестовая, 10\",\n  \"contact_phone\": \"+7 900 123-45-67\",\n  \"preferred_datetime\": \"2026-05-25T12:00:00+03:00\",\n  \"priority\": \"medium\"\n}"
+        },
+        "url": "{{base_url}}/api/requests/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "pm.collectionVariables.set('request_id', data.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Requests - list",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/requests/"
+      }
+    },
+    {
+      "name": "Requests - retrieve",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/requests/{{request_id}}/"
+      }
+    },
+    {
+      "name": "Requests - patch",
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"priority\": \"high\",\n  \"manager_comment\": \"Priority updated from Postman collection\"\n}"
+        },
+        "url": "{{base_url}}/api/requests/{{request_id}}/"
+      }
+    },
+    {
+      "name": "Requests - assign worker1",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assigned_worker\": {{worker1_id}},\n  \"manager_comment\": \"Assigned from Postman collection\"\n}"
+        },
+        "url": "{{base_url}}/api/requests/{{request_id}}/assign/"
+      }
+    },
+    {
+      "name": "Requests - start as worker1",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{worker1_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"comment\": \"Started from Postman collection\"\n}"
+        },
+        "url": "{{base_url}}/api/requests/{{request_id}}/start/"
+      }
+    },
+    {
+      "name": "Requests - complete as worker1",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{worker1_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"comment\": \"Completed from Postman collection\"\n}"
+        },
+        "url": "{{base_url}}/api/requests/{{request_id}}/complete/"
+      }
+    },
+    {
+      "name": "Requests - history",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/requests/{{request_id}}/history/"
+      }
+    },
+    {
+      "name": "Requests - create for cancel",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"client\": {{client1_id}},\n  \"service\": 1,\n  \"title\": \"Postman cancel request {{$timestamp}}\",\n  \"description\": \"Request created only to test cancel endpoint\",\n  \"address\": \"??????, ??. ??????, 1\",\n  \"contact_phone\": \"+7 900 222-33-44\",\n  \"preferred_datetime\": \"2026-05-26T12:00:00+03:00\",\n  \"priority\": \"low\"\n}"
+        },
+        "url": "{{base_url}}/api/requests/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "pm.collectionVariables.set('cancel_request_id', data.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Requests - cancel",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"comment\": \"Cancelled from Postman collection\"\n}"
+        },
+        "url": "{{base_url}}/api/requests/{{cancel_request_id}}/cancel/"
+      }
+    },
+    {
+      "name": "Requests - create for delete",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"client\": {{client1_id}},\n  \"service\": 1,\n  \"title\": \"Postman delete request {{$timestamp}}\",\n  \"description\": \"Request created only to test delete endpoint\",\n  \"address\": \"??????, ??. ????????, 2\",\n  \"contact_phone\": \"+7 900 333-44-55\",\n  \"preferred_datetime\": \"2026-05-27T12:00:00+03:00\",\n  \"priority\": \"medium\"\n}"
+        },
+        "url": "{{base_url}}/api/requests/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "pm.collectionVariables.set('delete_request_id', data.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Requests - delete",
+      "request": {
+        "method": "DELETE",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{admin_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/requests/{{delete_request_id}}/"
+      }
+    },
+    {
+      "name": "Docs - schema",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/schema/"
+      }
+    },
+    {
+      "name": "Docs - swagger",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/docs/"
+      }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+services:
+  web:
+    build: ./field_service
+    ports:
+      - "${HOST_PORT:-8000}:8000"
+    env_file:
+      - ./field_service/.env.example
+    volumes:
+      - ./field_service:/app
